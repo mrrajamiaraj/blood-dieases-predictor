@@ -1,42 +1,35 @@
 import streamlit as st
-import pandas as pd
-import joblib
+
+from predictor import FIELDS, load, predict
+
+st.set_page_config(page_title="Blood count classifier", page_icon="🩸")
+
+
+@st.cache_resource
+def load_model():
+    return load()
+
 
 try:
-    model = joblib.load('blood_disease_model.pkl')
-    le = joblib.load('diagnosis_label_encoder.pkl')
-except Exception as e:
-    st.error(f"❌ Failed to load model: {e}")
+    model, encoder = load_model()
+except Exception as exc:
+    st.error(f"The model could not be loaded: {exc}. Install the versions in requirements.txt.")
     st.stop()
 
-st.title("🩺 Blood Disease Predictor")
-st.write("Enter your blood test values to predict the diagnosis:")
+st.title("Blood count classifier")
+st.write("Enter the values from a Complete Blood Count to see how the model classifies them.")
+st.warning("Student project, not a medical device. Do not use it to diagnose or treat anyone.")
 
-HGB = st.number_input("Hemoglobin (HGB)", 5.0, 20.0, 13.5)
-HCT = st.number_input("Hematocrit (HCT)", 20.0, 60.0, 40.0)
-MCV = st.number_input("Mean Corpuscular Volume (MCV)", 60.0, 110.0, 85.0)
-MCH = st.number_input("MCH", 20.0, 35.0, 28.0)
-MCHC = st.number_input("MCHC", 20.0, 40.0, 33.0)
-RBC = st.number_input("Red Blood Cells (RBC)", 3.0, 6.5, 4.5)
-WBC = st.number_input("White Blood Cells (WBC)", 3000, 12000, 7000)
-PLT = st.number_input("Platelet Count (PLT)", 100000, 500000, 250000)
-LYMn = st.number_input("Lymphocyte Count (LYMn)", 0.5, 5.0, 2.0)
-LYMp = st.number_input("Lymphocyte % (LYMp)", 10, 60, 30)
-NEUTn = st.number_input("Neutrophil Count (NEUTn)", 1.0, 8.0, 4.0)
-NEUTp = st.number_input("Neutrophil % (NEUTp)", 30, 80, 55)
-PCT = st.number_input("Plateletcrit (PCT)", 0.1, 1.0, 0.3)
-PDW = st.number_input("Platelet Distribution Width (PDW)", 10.0, 20.0, 14.0)
+with st.form("cbc"):
+    columns = st.columns(2)
+    values = {}
+    for position, (name, (label, unit, low, high, start, step)) in enumerate(FIELDS.items()):
+        title = f"{label} ({name})" + (f", {unit}" if unit else "")
+        values[name] = columns[position % 2].number_input(title, low, high, start, step, key=name)
+    submitted = st.form_submit_button("Classify", type="primary")
 
-if st.button("Predict Diagnosis"):
-    input_data = pd.DataFrame([[
-        HGB, HCT, MCV, MCH, MCHC, RBC, WBC, PLT,
-        LYMn, LYMp, NEUTn, NEUTp, PCT, PDW
-    ]], columns=[
-        'WBC', 'LYMp', 'NEUTp', 'LYMn', 'NEUTn', 'RBC', 'HGB', 'HCT', 'MCV', 'MCH', 'MCHC', 'PLT', 'PDW', 'PCT'
-    ])
-
-    prediction = model.predict(input_data)
-    diagnosis = le.inverse_transform(prediction)[0]
-
-    st.success(f"🧬 Predicted Diagnosis: **{diagnosis}**")
-
+if submitted:
+    shares = predict(model, encoder, values)
+    st.subheader(shares.index[0])
+    st.write(f"{shares.iloc[0]:.0%} of the model's trees chose this category.")
+    st.bar_chart(shares[shares > 0], horizontal=True)

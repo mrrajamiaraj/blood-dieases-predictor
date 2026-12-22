@@ -1,4 +1,6 @@
-streamlit
-pandas
-scikit-learn
-joblib
+streamlit>=1.40,<2
+pandas>=2.0,<3
+numpy>=1.26,<2.3
+joblib>=1.4,<1.6
+# The saved model needs the scikit-learn release it was written with.
+scikit-learn==1.5.1
